@@ -26,7 +26,11 @@ object OfflineSearch {
         val rating: Double?,
         val status: String?,
         val summary: String?,
-        val hasDues: Boolean
+        val hasDues: Boolean,
+        val tierLevel: Int? = null,
+        val tierName: String? = null,
+        val tierColor: String? = null,
+        val tierPinned: Boolean = false
     )
 
     data class Result(val hits: List<Hit>, val cachedBriefs: Int)
@@ -69,7 +73,8 @@ object OfflineSearch {
         }
         val customerHits = matches.sortedWith(compareBy({ rank(it) }, { it.displayName })).take(limit).map { b ->
             val phone = dao.getPhonesForCustomer(b.customerId).firstOrNull()?.let { localPhone(it) }
-            Hit("customer", b.customerId, b.displayName, b.companyName, phone, b.rating, b.status, b.summaryLine.ifBlank { null }, b.hasDues || b.balanceDue > 0)
+            Hit("customer", b.customerId, b.displayName, b.companyName, phone, b.rating, b.status, b.summaryLine.ifBlank { null }, b.hasDues || b.balanceDue > 0,
+                b.tierLevel, b.tierName, b.tierColor, b.tierPinned)
         }
         if (customerHits.isNotEmpty()) return Result(customerHits, cached)
 

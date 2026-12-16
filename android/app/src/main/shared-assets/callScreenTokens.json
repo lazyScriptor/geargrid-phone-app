@@ -32,9 +32,12 @@
   },
   "accents": {
     "brand": "#F59E0B",
+    "amber": "#F59E0B",
     "neutral": "#64748B",
     "warning": "#D97706",
-    "danger": "#DC2626"
+    "danger": "#DC2626",
+    "success": "#10B981",
+    "info": "#0EA5E9"
   },
   "footer": { "warningText": "#B45309", "warningTextDark": "#FBBF24" }
 }

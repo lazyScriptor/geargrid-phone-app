@@ -104,7 +104,8 @@ object CallerOverlayManager {
             depositBalance = 5000.0, idRetained = true,
             activeItems = listOf(ActiveItemLine(2, "Scaffolding set", "2026-11-18"), ActiveItemLine(1, "Plate compactor", null)),
             overdueDays = 2, invoiceCount = 6, rentalDates = "02 Nov – 14 Nov", lastPayment = "LKR 10,000 · 05 Nov · Cash",
-            lastReview = null, phoneDisplay = "+94 77 123 4567"
+            lastReview = null, phoneDisplay = "+94 77 123 4567",
+            tierLevel = 2, tierName = "Regular", tierColor = "success", tierPinned = false
         )
         if (!Settings.canDrawOverlays(appContext)) return
         mainHandler.post {
@@ -147,7 +148,8 @@ object CallerOverlayManager {
             rating = brief.rating, blacklisted = brief.status == "Blacklisted", balanceDue = brief.balanceDue,
             hasDues = brief.hasDues, depositBalance = brief.depositBalance, idRetained = brief.idRetained,
             activeItems = items, overdueDays = maxOverdue, invoiceCount = brief.invoiceCount, rentalDates = dates,
-            lastPayment = lastPayment, lastReview = brief.lastReviewComment, phoneDisplay = phoneDisplay
+            lastPayment = lastPayment, lastReview = brief.lastReviewComment, phoneDisplay = phoneDisplay,
+            tierLevel = brief.tierLevel, tierName = brief.tierName, tierColor = brief.tierColor, tierPinned = brief.tierPinned
         )
     }
 

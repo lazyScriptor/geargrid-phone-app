@@ -227,7 +227,12 @@ data class CallCardData(
     val rentalDates: String?,
     val lastPayment: String?,
     val lastReview: String?,
-    val phoneDisplay: String
+    val phoneDisplay: String,
+    // Customer tier from the brief (null when the shop has tiers off or the customer is not ranked yet).
+    val tierLevel: Int? = null,
+    val tierName: String? = null,
+    val tierColor: String? = null,
+    val tierPinned: Boolean = false
 )
 
 data class ActiveItemLine(val qty: Int, val name: String, val due: String?)
@@ -235,6 +240,15 @@ data class ActiveItemLine(val qty: Int, val name: String, val due: String?)
 data class ActiveRule(val accent: String?, val banner: Boolean, val vibrate: Boolean)
 
 object CallScreenLogic {
+    /** Accent tokens a tier colour may use; anything else (or nothing) draws as neutral. */
+    private val TIER_ACCENTS = setOf("amber", "brand", "success", "info", "warning", "danger", "neutral")
+    private val DARK_TEXT_TIER_ACCENTS = setOf("amber", "brand", "success", "info", "warning")
+
+    fun tierAccentKey(color: String?): String = color?.takeIf { it in TIER_ACCENTS } ?: "neutral"
+
+    /** Text on a filled tier chip: dark on the light accents, light on red and slate (same rule as the web preview). */
+    fun tierTextIsDark(accentKey: String): Boolean = accentKey in DARK_TEXT_TIER_ACCENTS
+
     private val ACCENT_RANK = mapOf("neutral" to 0, "brand" to 1, "warning" to 2, "danger" to 3)
 
     /**
@@ -282,7 +296,7 @@ object CallScreenLogic {
     /** Fields visible while the phone is locked: the stricter of the design and the profile's lock-screen mode. */
     fun lockedFieldsAllowed(field: String, mode: String): Boolean = when (mode) {
         "full" -> true
-        "name_rating" -> field in setOf("name", "company", "rating")
+        "name_rating" -> field in setOf("name", "company", "rating", "tier")
         "name_only" -> field in setOf("name", "company")
         else -> false
     }

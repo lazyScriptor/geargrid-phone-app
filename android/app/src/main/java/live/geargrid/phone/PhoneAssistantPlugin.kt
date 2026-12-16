@@ -250,6 +250,10 @@ class PhoneAssistantPlugin : Plugin() {
                     h.status?.let { put("status", it) }
                     h.summary?.let { put("summary", it) }
                     put("hasDues", h.hasDues)
+                    h.tierLevel?.let { put("tierLevel", it) }
+                    h.tierName?.let { put("tierName", it) }
+                    h.tierColor?.let { put("tierColor", it) }
+                    put("tierPinned", h.tierPinned)
                 })
             }
             call.resolve(JSObject().apply {

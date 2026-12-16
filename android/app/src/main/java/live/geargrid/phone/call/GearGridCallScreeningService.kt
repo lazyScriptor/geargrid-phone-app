@@ -120,7 +120,11 @@ class GearGridCallScreeningService : CallScreeningService() {
                             updatedAt = obj.optString("updated_at", ""),
                             syncedAt = java.time.Instant.now().toString(),
                             hasDues = obj.optBoolean("has_dues", false),
-                            nicNumber = obj.optNullableString("nic_number")
+                            nicNumber = obj.optNullableString("nic_number"),
+                            tierLevel = if (!obj.has("tier_level") || obj.isNull("tier_level")) null else obj.optInt("tier_level"),
+                            tierName = obj.optNullableString("tier_name"),
+                            tierColor = obj.optNullableString("tier_color"),
+                            tierPinned = obj.optBoolean("tier_pinned", false)
                         )
                         val phonesJson = obj.optJSONArray("phones") ?: JSONArray()
                         val phoneRows = ArrayList<BriefPhoneEntity>(phonesJson.length())

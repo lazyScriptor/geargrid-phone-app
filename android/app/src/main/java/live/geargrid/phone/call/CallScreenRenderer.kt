@@ -128,7 +128,7 @@ object CallScreenRenderer {
         }
         val rowViews = ArrayList<View>()
         for (row in allowedRows) {
-            buildRow(context, row, tokens, size, data, options, palette, accent, onAccent, textColour, muted)?.let { rowViews.add(it) }
+            buildRow(context, row, tokens, size, data, options, palette, accent, onAccent, textColour, muted, design.rows.any { it.field == "tier" })?.let { rowViews.add(it) }
         }
         if (rowViews.isEmpty()) {
             rowViews.add(TextView(context).apply {
@@ -224,7 +224,8 @@ object CallScreenRenderer {
         accent: Int,
         onAccent: Int,
         textColour: Int,
-        muted: Int
+        muted: Int,
+        hasTierRow: Boolean = false
     ): View? {
         val density = context.resources.displayMetrics.density
         val style = tokens.styles[row.style] ?: tokens.styles.getValue("body")
@@ -257,6 +258,25 @@ object CallScreenRenderer {
             }
         }
 
+        fun tierChip(compact: Boolean = false): TextView? {
+            val name = data.tierName?.takeIf { it.isNotBlank() } ?: return null
+            val key = CallScreenLogic.tierAccentKey(data.tierColor)
+            val fill = Color.parseColor(tokens.accents.getValue(key))
+            val textOn = Color.parseColor(if (CallScreenLogic.tierTextIsDark(key)) "#0F172A" else "#F8FAFC")
+            return TextView(context).apply {
+                this.text = if (row.label && !compact) label() + name else name
+                setTextColor(textOn)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) baseSp * 0.8f else baseSp)
+                setTypeface(Typeface.DEFAULT_BOLD)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                contentDescription = name
+                background = GradientDrawable().apply { setColor(fill); cornerRadius = 999f }
+                setPadding((10 * density).toInt(), (3 * density).toInt(), (10 * density).toInt(), (3 * density).toInt())
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            }
+        }
+
         fun money(v: Double): String = "LKR " + String.format(Locale.US, "%,.0f", v)
 
         // Unknown callers only ever show one line.
@@ -282,9 +302,10 @@ object CallScreenRenderer {
         return when (row.field) {
             "name" -> textView(data.name, bold = true)
             "company" -> textView(data.company.orEmpty())
+            "tier" -> tierChip()
             "rating" -> {
                 val r = data.rating ?: return null
-                if (row.style == "stars") {
+                val ratingView: View = if (row.style == "stars") {
                     val full = Math.round(r).toInt().coerceIn(0, 5)
                     TextView(context).apply {
                         this.text = "★".repeat(full) + "☆".repeat(5 - full)
@@ -292,7 +313,18 @@ object CallScreenRenderer {
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, baseSp)
                         contentDescription = String.format(Locale.US, "%.1f / 5", r)
                     }
-                } else textView(String.format(Locale.US, "★ %.1f", r))
+                } else textView(String.format(Locale.US, "★ %.1f", r)) ?: return null
+                // No separate tier row in the design: the tier chip sits right next to the rating.
+                if (hasTierRow || data.tierName.isNullOrBlank()) ratingView
+                else LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(ratingView)
+                    tierChip(compact = true)?.let { chip ->
+                        (chip.layoutParams as? LinearLayout.LayoutParams)?.marginStart = (8 * density).toInt()
+                        addView(chip)
+                    }
+                }
             }
             "status_warning" -> if (data.blacklisted) textView(PhoneStrings.get(lang, "blacklisted"), true, Color.parseColor(tokens.accents.getValue("danger"))) else null
             "balance_due" -> when {
@@ -317,7 +349,7 @@ object CallScreenRenderer {
             "last_review_comment" -> textView(data.lastReview.orEmpty())
             else -> null
         }?.let { v ->
-            if (row.style == "chip" && v is TextView) {
+            if (row.style == "chip" && row.field != "tier" && v is TextView) {
                 v.setTextColor(onAccent)
                 v.background = GradientDrawable().apply { setColor(accent); cornerRadius = 999f }
                 v.setPadding((10 * density).toInt(), (3 * density).toInt(), (10 * density).toInt(), (3 * density).toInt())

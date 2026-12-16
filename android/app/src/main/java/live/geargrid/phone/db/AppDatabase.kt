@@ -11,6 +11,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Entity(tableName = "briefs")
 data class BriefEntity(
@@ -34,7 +36,12 @@ data class BriefEntity(
     val syncedAt: String,
     // Release 3: set when the shop's profile sends them. Used for the offline customer search.
     val hasDues: Boolean = false,
-    val nicNumber: String? = null
+    val nicNumber: String? = null,
+    // Customer tiers (slice 1): null until the shop has tiers on and the customer has been evaluated.
+    val tierLevel: Int? = null,
+    val tierName: String? = null,
+    val tierColor: String? = null,
+    val tierPinned: Boolean = false
 )
 
 @Entity(
@@ -176,7 +183,7 @@ interface BriefDao {
         OutboxEntity::class,
         ActiveCallEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -188,6 +195,24 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
+        /**
+         * 3 -> 4: tier columns on the cached briefs. This database also holds the outbox and the call
+         * alerts, so the upgrade only ADDS columns and never drops or recreates a table. The SQL lives
+         * in [MIGRATION_3_4_SQL] so a plain JVM test can check it without a device.
+         */
+        val MIGRATION_3_4_SQL = listOf(
+            "ALTER TABLE `briefs` ADD COLUMN `tierLevel` INTEGER",
+            "ALTER TABLE `briefs` ADD COLUMN `tierName` TEXT",
+            "ALTER TABLE `briefs` ADD COLUMN `tierColor` TEXT",
+            "ALTER TABLE `briefs` ADD COLUMN `tierPinned` INTEGER NOT NULL DEFAULT 0"
+        )
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_3_4_SQL.forEach { db.execSQL(it) }
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -195,7 +220,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "geargrid_phone_assistant.db"
                 )
-                    .fallbackToDestructiveMigration()
+                    .addMigrations(MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }

@@ -131,4 +131,40 @@ class CallScreenDesignTest {
         assertFalse(OfflineSearch.looksLikePhone("Nimal 077"))
         assertEquals("0771234567", OfflineSearch.localPhone("+94771234567"))
     }
+
+    @Test
+    fun tierAccentsExistInTheSharedTokensAndMapSafely() {
+        for (key in listOf("amber", "success", "info", "neutral")) assertNotNull(tokens.accents[key])
+        assertEquals("success", CallScreenLogic.tierAccentKey("success"))
+        assertEquals("neutral", CallScreenLogic.tierAccentKey(null))
+        assertEquals("neutral", CallScreenLogic.tierAccentKey("hotpink"))
+        assertTrue(CallScreenLogic.tierTextIsDark("amber"))
+        assertFalse(CallScreenLogic.tierTextIsDark("danger"))
+        assertFalse(CallScreenLogic.tierTextIsDark("neutral"))
+    }
+
+    @Test
+    fun tierShowsOnTheNameAndRatingLockScreenButNotNameOnly() {
+        assertTrue(CallScreenLogic.lockedFieldsAllowed("tier", "name_rating"))
+        assertTrue(CallScreenLogic.lockedFieldsAllowed("tier", "full"))
+        assertFalse(CallScreenLogic.lockedFieldsAllowed("tier", "name_only"))
+        assertFalse(CallScreenLogic.lockedFieldsAllowed("tier", "hidden"))
+    }
+
+    @Test
+    fun tierPlacedAsARowSurvivesParsing() {
+        val json = JSONObject("""{"version":1,"rows":[{"field":"name","style":"title"},{"field":"tier","style":"chip"}]}""")
+        val rows = CallDesignParser.parse(json).design.rows
+        assertEquals(listOf("name", "tier"), rows.map { it.field })
+    }
+
+    @Test
+    fun cardDataCarriesTierFieldsAndDefaultsToNone() {
+        val plain = data()
+        assertNull(plain.tierLevel)
+        assertNull(plain.tierName)
+        assertFalse(plain.tierPinned)
+        val ranked = plain.copy(tierLevel = 1, tierName = "Key", tierColor = "amber", tierPinned = true)
+        assertEquals("Key", ranked.tierName)
+    }
 }

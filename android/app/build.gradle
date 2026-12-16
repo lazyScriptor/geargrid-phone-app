@@ -99,6 +99,11 @@ dependencies {
 
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
+
+    // Instrumented Room migration test (run on a device or emulator: ./gradlew connectedDebugAndroidTest)
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.sqlite:sqlite-framework:2.4.0'
 }
 
 // Product owner drops google-services.json here for FCM push builds (Slice B)
