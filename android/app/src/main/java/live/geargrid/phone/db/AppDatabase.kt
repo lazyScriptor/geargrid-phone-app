@@ -181,15 +181,17 @@ interface BriefDao {
         ContactIndexEntity::class,
         ContactStateEntity::class,
         OutboxEntity::class,
-        ActiveCallEntity::class
+        ActiveCallEntity::class,
+        OutboundJobEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun contactSyncDao(): ContactSyncDao
     abstract fun briefDao(): BriefDao
     abstract fun activeCallDao(): ActiveCallDao
+    abstract fun outboundJobDao(): OutboundJobDao
 
     companion object {
         @Volatile
@@ -213,6 +215,47 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * 4 -> 5: durable outbound_jobs table shared by SMS and WhatsApp senders so a crash or reboot
+         * mid-send is always reported as unverified / not_attempted and never sent twice.
+         */
+        val MIGRATION_4_5_SQL = listOf(
+            """
+            CREATE TABLE IF NOT EXISTS `outbound_jobs` (
+                `messageId` INTEGER NOT NULL,
+                `leaseToken` TEXT NOT NULL,
+                `channel` TEXT NOT NULL,
+                `toPhone` TEXT NOT NULL,
+                `body` TEXT NOT NULL,
+                `bodyHash` TEXT NOT NULL,
+                `simSubscriptionId` TEXT,
+                `simSlot` INTEGER,
+                `whatsappApp` TEXT,
+                `targetPackage` TEXT,
+                `senderId` INTEGER NOT NULL,
+                `isTest` INTEGER NOT NULL,
+                `state` TEXT NOT NULL,
+                `partsTotal` INTEGER NOT NULL,
+                `partsSentOk` INTEGER NOT NULL,
+                `partsFailed` INTEGER NOT NULL,
+                `lastErrorCode` TEXT,
+                `detail` TEXT,
+                `createdAtMs` INTEGER NOT NULL,
+                `attemptingAtMs` INTEGER,
+                `finishedAtMs` INTEGER,
+                `reported` INTEGER NOT NULL,
+                PRIMARY KEY(`messageId`)
+            )
+            """.trimIndent(),
+            "CREATE INDEX IF NOT EXISTS `index_outbound_jobs_channel_state` ON `outbound_jobs` (`channel`, `state`)"
+        )
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_4_5_SQL.forEach { db.execSQL(it) }
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -220,7 +263,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "geargrid_phone_assistant.db"
                 )
-                    .addMigrations(MIGRATION_3_4)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }
