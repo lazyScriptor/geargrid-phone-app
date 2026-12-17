@@ -38,9 +38,19 @@ class OutboxWorker(
         var needsRetry = false
 
         for (item in due) {
-            val endpoint = when (item.kind) {
-                KIND_CONTACT_SYNC_CHUNK -> "/device/contacts/sync"
-                KIND_CALL_EVENT -> "/device/calls"
+            val (endpoint, payload) = when (item.kind) {
+                KIND_CONTACT_SYNC_CHUNK -> "/device/contacts/sync" to JSONObject(item.payloadJson)
+                KIND_CALL_EVENT -> "/device/calls" to JSONObject(item.payloadJson)
+                KIND_MESSAGE_REPORT -> {
+                    val env = runCatching { JSONObject(item.payloadJson) }.getOrNull()
+                    val msgId = env?.optLong("message_id", -1L) ?: -1L
+                    val body = env?.optJSONObject("body")
+                    if (msgId <= 0L || body == null) {
+                        dao.deleteOutboxById(item.id)
+                        continue
+                    }
+                    "/device/messages/$msgId/report" to body
+                }
                 else -> {
                     dao.deleteOutboxById(item.id)
                     continue
@@ -48,10 +58,10 @@ class OutboxWorker(
             }
 
             try {
-                api.post(endpoint, JSONObject(item.payloadJson))
+                api.post(endpoint, payload)
                 dao.deleteOutboxById(item.id)
             } catch (e: DeviceApiClient.HttpException) {
-                if (e.code == 400 || e.code == 401 || e.code == 403 || e.code == 409) {
+                if (e.code == 400 || e.code == 401 || e.code == 403 || e.code == 404 || e.code == 409) {
                     dao.deleteOutboxById(item.id)
                 } else {
                     rescheduleOrDrop(dao, item.id, item.attempts, now)
@@ -84,6 +94,7 @@ class OutboxWorker(
     companion object {
         const val KIND_CONTACT_SYNC_CHUNK = "CONTACT_SYNC_CHUNK"
         const val KIND_CALL_EVENT = "CALL_EVENT"
+        const val KIND_MESSAGE_REPORT = "MESSAGE_REPORT"
         private const val MAX_ATTEMPTS = 10
         private const val UNIQUE_OUTBOX = "geargrid_sync_outbox"
 

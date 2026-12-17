@@ -25,11 +25,26 @@ object DeviceStateReporter {
     private const val PREFS = "geargrid_state_report"
     private const val KEY_LAST_SENT = "last_sent_state"
 
+    /** Optional hook for additional channel state (e.g. WhatsApp in Part C). */
+    @Volatile
+    var extraStateContributor: ((Context, CredentialStore, JSONObject) -> Unit)? = null
+
     fun currentState(context: Context): JSONObject {
         val roleManager = context.getSystemService(Context.ROLE_SERVICE) as? RoleManager
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val store = CredentialStore(context)
         val has = { perm: String ->
             ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
+        }
+        val sims = live.geargrid.phone.messaging.SimHelper.listSims(context)
+        val sentBySim = live.geargrid.phone.messaging.DeviceBurstLimiter.sentTodayBySim(context)
+        val battery = live.geargrid.phone.messaging.MessagingHeartbeat.batteryPercent(context)
+        val charging = live.geargrid.phone.messaging.MessagingHeartbeat.isCharging(context)
+        val signalObj = JSONObject().apply {
+            sims.forEach { sim -> if (sim.signalLevel != null) put(sim.subscriptionId, sim.signalLevel) }
+        }
+        val sentObj = JSONObject().apply {
+            sentBySim.forEach { (k, v) -> put(k, v) }
         }
         return JSONObject().apply {
             put("call_screening_role", roleManager?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true)
@@ -44,6 +59,19 @@ object DeviceStateReporter {
                 has(Manifest.permission.READ_CALL_LOG) && has(Manifest.permission.READ_PHONE_STATE),
             )
             put("battery_optimization_exempt", pm?.isIgnoringBatteryOptimizations(context.packageName) == true)
+            put("sms_permission", has(Manifest.permission.SEND_SMS))
+            put("sms_paused", store.isSmsPaused())
+            put("sims", live.geargrid.phone.messaging.SimHelper.listSimsAsJson(context))
+            put("sent_today_by_sim", sentObj)
+            store.getLastSmsResult()?.let { put("last_sms_result", it) }
+            store.getLastSmsResultAt()?.let { put("last_sms_result_at", it) }
+            if (battery != null) put("battery_percent", battery)
+            put("charging", charging)
+            put("signal_by_sim", signalObj)
+            put("os_skin", live.geargrid.phone.messaging.SimHelper.detectOsSkin())
+            put("os_version", ("Android " + (Build.VERSION.RELEASE ?: "")).trim())
+            put("device_model", "${Build.MANUFACTURER ?: ""} ${Build.MODEL ?: ""}".trim())
+            extraStateContributor?.invoke(context, store, this)
         }
     }
 

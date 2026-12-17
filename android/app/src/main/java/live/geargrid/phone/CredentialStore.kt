@@ -81,6 +81,12 @@ class CredentialStore(context: Context) {
             .remove(KEY_CALL_SCREEN_UNSUPPORTED)
             .remove(KEY_LAST_SYNC_RESULT)
             .remove(KEY_ALERTS)
+            .remove(KEY_SMS_PAUSED)
+            .remove(KEY_SMS_CONSENT_ACCEPTED)
+            .remove(KEY_LAST_SMS_RESULT)
+            .remove(KEY_LAST_SMS_RESULT_AT)
+            .remove(KEY_SENDER_SUMMARY_JSON)
+            .remove(KEY_WHATSAPP_PAUSED)
             .apply()
     }
 
@@ -260,6 +266,36 @@ class CredentialStore(context: Context) {
         val raw = getEffectiveCapabilitiesJson() ?: return true
         return runCatching { JSONObject(raw).optBoolean("caller_brief", true) }.getOrDefault(true)
     }
+
+    fun isCapabilityEnabled(key: String): Boolean {
+        val raw = getEffectiveCapabilitiesJson() ?: return false
+        return runCatching { JSONObject(raw).optBoolean(key, false) }.getOrDefault(false)
+    }
+
+    fun isSmsPaused(): Boolean = prefs.getBoolean(KEY_SMS_PAUSED, false)
+    fun setSmsPaused(paused: Boolean) { prefs.edit().putBoolean(KEY_SMS_PAUSED, paused).apply() }
+
+    fun isSmsConsentAccepted(): Boolean = prefs.getBoolean(KEY_SMS_CONSENT_ACCEPTED, false)
+    fun setSmsConsentAccepted(accepted: Boolean) { prefs.edit().putBoolean(KEY_SMS_CONSENT_ACCEPTED, accepted).apply() }
+
+    fun getLastSmsResult(): String? = prefs.getString(KEY_LAST_SMS_RESULT, null)
+    fun getLastSmsResultAt(): String? = prefs.getString(KEY_LAST_SMS_RESULT_AT, null)
+    fun setLastSmsResult(result: String, atIso: String) {
+        prefs.edit()
+            .putString(KEY_LAST_SMS_RESULT, result)
+            .putString(KEY_LAST_SMS_RESULT_AT, atIso)
+            .apply()
+    }
+
+    fun getSenderSummaryJson(): String? = prefs.getString(KEY_SENDER_SUMMARY_JSON, null)
+    fun setSenderSummaryJson(json: String?) {
+        prefs.edit().apply {
+            if (json.isNullOrBlank()) remove(KEY_SENDER_SUMMARY_JSON) else putString(KEY_SENDER_SUMMARY_JSON, json)
+        }.apply()
+    }
+
+    fun isWhatsAppPaused(): Boolean = prefs.getBoolean(KEY_WHATSAPP_PAUSED, false)
+    fun setWhatsAppPaused(paused: Boolean) { prefs.edit().putBoolean(KEY_WHATSAPP_PAUSED, paused).apply() }
 
     fun hasCredentials(): Boolean =
         !getDeviceId().isNullOrBlank() &&
@@ -505,6 +541,12 @@ class CredentialStore(context: Context) {
         private const val KEY_LAST_SYNC_RESULT = "last_sync_result"
         private const val KEY_ALERTS = "alert_history"
         private const val KEY_PENDING_WEB_SIGNOUT = "pending_web_signout"
+        private const val KEY_SMS_PAUSED = "sms_paused"
+        private const val KEY_SMS_CONSENT_ACCEPTED = "sms_consent_accepted"
+        private const val KEY_LAST_SMS_RESULT = "last_sms_result"
+        private const val KEY_LAST_SMS_RESULT_AT = "last_sms_result_at"
+        private const val KEY_SENDER_SUMMARY_JSON = "sender_summary_json"
+        private const val KEY_WHATSAPP_PAUSED = "whatsapp_paused"
         private val DEFAULT_AFTER_CALL_TAGS = listOf(
             "Booking",
             "Payment promise",

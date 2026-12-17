@@ -28,6 +28,10 @@ object PhoneStrings {
         "action_dismiss" to "Dismiss", "action_add_note" to "Add note", "action_open_on_desktop" to "Open on desktop",
         "action_open_app" to "Open app", "action_call_back_later" to "Call back later",
         "sample_name" to "Sample Customer",
+        "notif_sending_title" to "GearGrid is sending shop messages",
+        "notif_sending_body" to "Sending scheduled customer reminders from this phone.",
+        "notif_wa_paused_title" to "WhatsApp sending paused",
+        "notif_wa_paused_body" to "WhatsApp screen changed 3 times in a row. Check the app and resume in GearGrid.",
     )
     private val si = mapOf(
         "footer_live" to "සජීවී",
@@ -50,6 +54,10 @@ object PhoneStrings {
         "action_dismiss" to "වසන්න", "action_add_note" to "සටහනක්", "action_open_on_desktop" to "ඩෙස්ක්ටොප් එකේ විවෘත කරන්න",
         "action_open_app" to "යෙදුම විවෘත කරන්න", "action_call_back_later" to "පසුව අමතන්න",
         "sample_name" to "නියැදි පාරිභෝගිකයා",
+        "notif_sending_title" to "GearGrid සාප්පු පණිවිඩ යවමින් සිටී",
+        "notif_sending_body" to "මෙම දුරකථනයෙන් කාලසටහන්ගත පාරිභෝගික සිහිකැඳවීම් යවමින් පවතී.",
+        "notif_wa_paused_title" to "WhatsApp පණිවිඩ යැවීම නවතා ඇත",
+        "notif_wa_paused_body" to "WhatsApp තිරය අඛණ්ඩව 3 වතාවක් වෙනස් විය. යෙදුම පරීක්ෂා කර GearGrid වෙතින් නැවත අරඹන්න.",
     )
     private val ta = mapOf(
         "footer_live" to "நேரலை",
@@ -72,6 +80,10 @@ object PhoneStrings {
         "action_dismiss" to "மூடு", "action_add_note" to "குறிப்பு சேர்", "action_open_on_desktop" to "கணினியில் திற",
         "action_open_app" to "செயலியைத் திற", "action_call_back_later" to "பின்னர் அழை",
         "sample_name" to "மாதிரி வாடிக்கையாளர்",
+        "notif_sending_title" to "GearGrid கடை செய்திகளை அனுப்புகிறது",
+        "notif_sending_body" to "இந்த தொலைபேசியிலிருந்து திட்டமிடப்பட்ட வாடிக்கையாளர் நினைவூட்டல்களை அனுப்புகிறது.",
+        "notif_wa_paused_title" to "WhatsApp அனுப்புதல் இடைநிறுத்தப்பட்டது",
+        "notif_wa_paused_body" to "WhatsApp திரை தொடர்ந்து 3 முறை மாறியது. செயலியைச் சரிபார்த்து GearGrid இல் மீண்டும் தொடங்கவும்.",
     )
 
     /** "follow" (or anything unknown) means the phone's own language, limited to the three the app has. */

@@ -38,7 +38,8 @@ import org.json.JSONObject
     permissions = [
         Permission(strings = [Manifest.permission.READ_CONTACTS], alias = "contacts"),
         Permission(strings = [Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_PHONE_STATE], alias = "call_log"),
-        Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "notifications")
+        Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "notifications"),
+        Permission(strings = [Manifest.permission.SEND_SMS], alias = "sms")
     ]
 )
 class PhoneAssistantPlugin : Plugin() {
@@ -51,6 +52,8 @@ class PhoneAssistantPlugin : Plugin() {
             BriefSyncWorker.schedulePeriodic(context)
             BriefSyncWorker.enqueueOneShot(context)
             OutboxWorker.enqueueOneShot(context)
+            live.geargrid.phone.messaging.OutboundPollWorker.schedulePeriodic(context)
+            live.geargrid.phone.messaging.SimHelper.migrateStoredSimFilterIfNeeded(context, store)
             if (store.isContactSyncEnabled() && store.hasContactsConsent()) {
                 ContactSyncWorker.schedulePeriodic(context)
                 ContactsObserver.register(context)
@@ -372,19 +375,108 @@ class PhoneAssistantPlugin : Plugin() {
 
     @PluginMethod
     fun listSims(call: PluginCall) {
+        live.geargrid.phone.messaging.SimHelper.migrateStoredSimFilterIfNeeded(context, store)
         val sims = JSArray()
-        runCatching {
-            val sm = context.getSystemService(android.telephony.SubscriptionManager::class.java)
-            val list = if (hasPerm(Manifest.permission.READ_PHONE_STATE)) sm?.activeSubscriptionInfoList else null
-            list?.forEach { info ->
-                val label = info.displayName?.toString()?.trim().orEmpty().ifBlank { "SIM ${info.simSlotIndex + 1}" }
-                sims.put(JSObject().apply {
-                    put("id", label)
-                    put("label", "$label (SIM ${info.simSlotIndex + 1})")
-                })
-            }
+        for (info in live.geargrid.phone.messaging.SimHelper.listSims(context)) {
+            sims.put(JSObject().apply {
+                put("id", info.subscriptionId)
+                put("subscriptionId", info.subscriptionId)
+                put("slotIndex", info.slotIndex)
+                put("carrierName", info.carrierName)
+                put("displayName", info.displayName)
+                put("isReady", info.isReady)
+                put("label", "${info.displayName} (SIM ${info.slotIndex + 1})")
+                if (info.signalLevel != null) put("signalLevel", info.signalLevel)
+            })
         }
         call.resolve(JSObject().apply { put("sims", sims) })
+    }
+
+    @PluginMethod
+    fun requestSmsPermission(call: PluginCall) {
+        if (!store.isCapabilityEnabled("sms_sender")) {
+            call.resolve(buildSetupStatus().apply { put("smsPermissionBlockedReason", "capability_not_granted") })
+            return
+        }
+        if (hasPerm(Manifest.permission.SEND_SMS)) {
+            call.resolve(buildSetupStatus())
+            return
+        }
+        requestPermissionForAlias("sms", call, "onPermissionResult")
+    }
+
+    @PluginMethod
+    fun getMessagingStatus(call: PluginCall) {
+        val simsArr = JSArray()
+        for (info in live.geargrid.phone.messaging.SimHelper.listSims(context)) {
+            simsArr.put(JSObject().apply {
+                put("subscriptionId", info.subscriptionId)
+                put("slotIndex", info.slotIndex)
+                put("carrierName", info.carrierName)
+                put("displayName", info.displayName)
+                put("isReady", info.isReady)
+                if (info.signalLevel != null) put("signalLevel", info.signalLevel)
+            })
+        }
+        val sentBySim = JSObject()
+        live.geargrid.phone.messaging.DeviceBurstLimiter.sentTodayBySim(context).forEach { (k, v) ->
+            sentBySim.put(k, v)
+        }
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val notifGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || hasPerm(Manifest.permission.POST_NOTIFICATIONS)
+        call.resolve(JSObject().apply {
+            put("smsCapability", store.isCapabilityEnabled("sms_sender"))
+            put("whatsappCapability", store.isCapabilityEnabled("whatsapp_sender"))
+            put("smsPermission", hasPerm(Manifest.permission.SEND_SMS))
+            put("smsPaused", store.isSmsPaused())
+            put("smsConsentAccepted", store.isSmsConsentAccepted())
+            put("airplaneMode", live.geargrid.phone.messaging.SimHelper.isAirplaneModeOn(context))
+            put("sims", simsArr)
+            put("sentTodayBySim", sentBySim)
+            put("lastSmsResult", store.getLastSmsResult())
+            put("lastSmsResultAt", store.getLastSmsResultAt())
+            put("senderSummaryJson", store.getSenderSummaryJson())
+            put("batteryOptimizationExempt", pm?.isIgnoringBatteryOptimizations(context.packageName) == true)
+            put("notificationsPermission", notifGranted)
+            put("osSkin", live.geargrid.phone.messaging.SimHelper.detectOsSkin())
+            put("deviceModel", "${Build.MANUFACTURER ?: ""} ${Build.MODEL ?: ""}".trim())
+            put("osVersion", ("Android " + (Build.VERSION.RELEASE ?: "")).trim())
+        })
+    }
+
+    @PluginMethod
+    fun setSmsPaused(call: PluginCall) {
+        val paused = call.getBoolean("paused") ?: false
+        store.setSmsPaused(paused)
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching {
+                live.geargrid.phone.messaging.MessagingHeartbeat.send(context, store)
+                DeviceStateReporter.reportIfChanged(context, getAppVersionName())
+            }
+            call.resolve(JSObject().apply { put("smsPaused", paused) })
+        }
+    }
+
+    @PluginMethod
+    fun setSmsConsentAccepted(call: PluginCall) {
+        val accepted = call.getBoolean("accepted") ?: true
+        store.setSmsConsentAccepted(accepted)
+        call.resolve(JSObject().apply { put("smsConsentAccepted", accepted) })
+    }
+
+    @PluginMethod
+    fun openVivoBatterySettings(call: PluginCall) {
+        val opened = tryVendorIntents()
+        call.resolve(JSObject().apply { put("opened", opened) })
+    }
+
+    @PluginMethod
+    fun triggerOutboundSync(call: PluginCall) {
+        if (store.hasCredentials()) {
+            live.geargrid.phone.messaging.OutboundPollWorker.schedulePeriodic(context)
+            live.geargrid.phone.messaging.OutboundPollWorker.enqueueOneShot(context)
+        }
+        call.resolve(JSObject().apply { put("queued", store.hasCredentials()) })
     }
 
     @PluginMethod
@@ -541,14 +633,7 @@ class PhoneAssistantPlugin : Plugin() {
         val status = buildSetupStatus()
         val deviceModel = "${Build.MANUFACTURER ?: ""} ${Build.MODEL ?: ""}".trim().take(100)
         val osVersion = ("Android " + (Build.VERSION.RELEASE ?: "")).trim().take(20)
-        val reportedState = JSONObject().apply {
-            put("call_screening_role", status.optBoolean("callScreeningRole", false))
-            put("overlay_permission", status.optBoolean("overlayPermission", false))
-            put("notifications_permission", status.optBoolean("notificationsPermission", false))
-            put("contacts_permission", status.optBoolean("contactsPermission", false))
-            put("call_log_permission", status.optBoolean("callLogPermission", false))
-            put("battery_optimization_exempt", status.optBoolean("batteryOptimizationExempt", false))
-        }
+        val reportedState = DeviceStateReporter.currentState(context)
         val res = DeviceApiClient(store).post("/device/register", JSONObject().apply {
             put("app_version", getAppVersionName())
             put("contact_sync_enabled", store.isContactSyncEnabled())

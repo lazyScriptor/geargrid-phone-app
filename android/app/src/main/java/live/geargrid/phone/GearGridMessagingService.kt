@@ -88,6 +88,10 @@ class GearGridMessagingService : FirebaseMessagingService() {
             live.geargrid.phone.sync.BriefSyncWorker.enqueueOneShot(applicationContext)
             return
         }
+        if (type == "outbound_ready" || type == "sms_jobs") {
+            live.geargrid.phone.messaging.OutboundPollWorker.enqueueOneShot(applicationContext)
+            return
+        }
         if (type == "dial") {
             val phone = data["phone"]?.trim().orEmpty()
                 .ifEmpty { data["phone_e164"]?.trim()?.let { "+$it" }.orEmpty() }

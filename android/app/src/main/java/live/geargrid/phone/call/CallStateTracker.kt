@@ -114,7 +114,10 @@ class CallStateTracker : BroadcastReceiver() {
                         if (session != null) {
                             val callLogInfo = readRecentCallLogWithRetry(appContext, session.startedAtMs)
                             val simLabel = callLogInfo?.accountId?.trim()?.takeIf { it.isNotEmpty() }
-                            if (!CallPolicyHelper.matchesSimFilter(store.getSimFilter(), simLabel, simLabel)) {
+                            val sims = live.geargrid.phone.messaging.SimHelper.listSims(appContext)
+                            val matchedSim = live.geargrid.phone.messaging.SimHelper.matchSimForCallAccount(simLabel, sims)
+                            val filterKey = matchedSim?.subscriptionId ?: simLabel
+                            if (!CallPolicyHelper.matchesSimFilter(store.getSimFilter(), filterKey, matchedSim?.displayName ?: simLabel)) {
                                 return@launch
                             }
                             val resolvedRawNumber = session.rawNumber ?: callLogInfo?.number
@@ -147,7 +150,11 @@ class CallStateTracker : BroadcastReceiver() {
                                 put("started_at", session.startedAtIso)
                                 put("ended_at", endedAtIso)
                                 put("duration_seconds", resolvedDuration)
-                                if (!simLabel.isNullOrBlank()) put("sim_label", simLabel.take(40))
+                                if (!simLabel.isNullOrBlank()) put("sim_label", (matchedSim?.displayName ?: simLabel).take(40))
+                                if (matchedSim != null) {
+                                    put("sim_subscription_id", matchedSim.subscriptionId.take(40))
+                                    put("sim_slot", matchedSim.slotIndex)
+                                }
                             }
 
                             postOrEnqueue(appContext, store, endedBody)

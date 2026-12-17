@@ -130,6 +130,7 @@ class MainActivity : BridgeActivity() {
             BriefSyncWorker.schedulePeriodic(this)
             BriefSyncWorker.enqueueOneShot(this)
             OutboxWorker.enqueueOneShot(this)
+            live.geargrid.phone.messaging.OutboundPollWorker.schedulePeriodic(this)
             if (store.isContactSyncEnabled()) {
                 ContactSyncWorker.enqueueOneShot(this)
             }
