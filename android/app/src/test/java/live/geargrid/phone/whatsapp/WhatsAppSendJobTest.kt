@@ -13,7 +13,7 @@ class WhatsAppSendJobTest {
 
     private class FakeWhatsAppGateway : WhatsAppJobGateway {
         var nextLease: LeasedOutboundMessage? = null
-        var paused = false
+        var pausedState = false
         var capability = true
         var accessibilityOn = true
         var installedPackages = mutableSetOf(WhatsAppSelectors.PKG_BUSINESS, WhatsAppSelectors.PKG_PERSONAL)
@@ -42,8 +42,8 @@ class WhatsAppSendJobTest {
         override suspend fun markFinished(messageId: Long, state: String, errorCode: String?, detail: String?, finishedAtMs: Long, reported: Boolean) {
             jobs[messageId]?.let { jobs[messageId] = it.copy(state = state, lastErrorCode = errorCode, detail = detail, finishedAtMs = finishedAtMs, reported = reported) }
         }
-        override fun isPaused() = paused
-        override fun setPaused(paused: Boolean) { this.paused = paused }
+        override fun isPaused() = pausedState
+        override fun setPaused(paused: Boolean) { this.pausedState = paused }
         override fun hasWhatsAppCapability() = capability
         override fun isAccessibilityOn() = accessibilityOn
         override fun isAppInstalled(packageName: String) = packageName in installedPackages
@@ -131,17 +131,17 @@ class WhatsAppSendJobTest {
         gw.nextLease = waMessage(21L)
         runner.runOnce()
         assertEquals("ui_changed", gw.reports.last().code)
-        assertEquals(false, gw.paused)
+        assertEquals(false, gw.pausedState)
 
         gw.nextLease = waMessage(22L)
         runner.runOnce()
         assertEquals("ui_changed", gw.reports.last().code)
-        assertEquals(false, gw.paused)
+        assertEquals(false, gw.pausedState)
 
         gw.nextLease = waMessage(23L)
         runner.runOnce()
         assertEquals("channel_paused", gw.reports.last().code)
-        assertEquals(true, gw.paused)
+        assertEquals(true, gw.pausedState)
         assertTrue(gw.channelPausedNotified)
     }
 
