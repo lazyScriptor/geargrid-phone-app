@@ -30,10 +30,23 @@ class MigrationSqlTest {
     }
 
     @Test
-    fun databaseVersionIsFourAndThereIsNoDestructiveFallback() {
-        assertTrue(source.contains("version = 4"))
-        assertTrue(source.contains(".addMigrations(MIGRATION_3_4)"))
+    fun databaseVersionIsFiveAndThereIsNoDestructiveFallback() {
+        assertTrue(source.contains("version = 5"))
+        assertTrue(source.contains(".addMigrations(MIGRATION_3_4, MIGRATION_4_5)"))
         assertFalse(source.contains("fallbackToDestructiveMigration"))
+    }
+
+    @Test
+    fun migration4To5OnlyCreatesOutboundJobsTableAndIndex() {
+        val sql = AppDatabase.MIGRATION_4_5_SQL
+        assertEquals(2, sql.size)
+        assertTrue(sql[0].contains("CREATE TABLE IF NOT EXISTS `outbound_jobs`"))
+        assertTrue(sql[0].contains("`messageId` INTEGER NOT NULL"))
+        assertTrue(sql[0].contains("`state` TEXT NOT NULL"))
+        assertTrue(sql[1].contains("CREATE INDEX IF NOT EXISTS `index_outbound_jobs_channel_state`"))
+        for (statement in sql) {
+            assertFalse(statement, Regex("DROP|DELETE|RENAME", RegexOption.IGNORE_CASE).containsMatchIn(statement))
+        }
     }
 
     @Test

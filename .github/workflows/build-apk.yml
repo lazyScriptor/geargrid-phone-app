@@ -54,6 +54,10 @@ jobs:
         working-directory: android
         run: gradle testDebugUnitTest --stacktrace
 
+      - name: Compile instrumented tests
+        working-directory: android
+        run: gradle compileDebugAndroidTestKotlin --stacktrace
+
       - name: Build debug APK
         working-directory: android
         run: gradle assembleDebug --stacktrace
