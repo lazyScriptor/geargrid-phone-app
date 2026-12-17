@@ -56,11 +56,15 @@ jobs:
 
       - name: Compile instrumented tests
         working-directory: android
-        run: gradle compileDebugAndroidTestKotlin --stacktrace
+        run: gradle :app:compileDebugAndroidTestKotlin --stacktrace
+
+      - name: Build fake WhatsApp test APK
+        working-directory: android
+        run: gradle :fakewhatsapp:assembleDebug --stacktrace
 
       - name: Build debug APK
         working-directory: android
-        run: gradle assembleDebug --stacktrace
+        run: gradle :app:assembleDebug --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
