@@ -29,6 +29,7 @@ import org.json.JSONObject
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         GearGridMessagingService.ensureNotificationChannels(this)
+        live.geargrid.phone.whatsapp.WhatsAppChannelWiring.register()
         registerPlugin(PhoneAssistantPlugin::class.java)
         super.onCreate(savedInstanceState)
         // The WebView can be inspected from a computer only in debug builds.

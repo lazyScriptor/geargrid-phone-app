@@ -480,6 +480,67 @@ class PhoneAssistantPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun getWhatsAppStatus(call: PluginCall) {
+        live.geargrid.phone.whatsapp.WhatsAppChannelWiring.register()
+        val state = live.geargrid.phone.whatsapp.WhatsAppRuntime.buildReportedState(context, store)
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val result = JSObject(state.toString()).apply {
+            put("whatsappCapability", store.isCapabilityEnabled("whatsapp_sender"))
+            put("batteryOptimizationExempt", pm?.isIgnoringBatteryOptimizations(context.packageName) == true)
+            put("deviceLocked", live.geargrid.phone.whatsapp.WhatsAppRuntime.isDeviceLocked(context))
+        }
+        call.resolve(result)
+    }
+
+    @PluginMethod
+    fun setWhatsAppPaused(call: PluginCall) {
+        val paused = call.getBoolean("paused") ?: false
+        store.setWhatsAppPaused(paused)
+        if (!paused) {
+            live.geargrid.phone.whatsapp.WhatsAppRuntime.resetUiChangedStreak(context)
+        }
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching {
+                live.geargrid.phone.messaging.MessagingHeartbeat.send(context, store)
+                DeviceStateReporter.reportIfChanged(context, getAppVersionName())
+            }
+            call.resolve(JSObject().apply { put("paused", paused) })
+        }
+    }
+
+    @PluginMethod
+    fun openAccessibilitySettings(call: PluginCall) {
+        val opened = openSettingsIntent(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        call.resolve(JSObject().apply { put("opened", opened) })
+    }
+
+    @PluginMethod
+    fun openAppInfoSettings(call: PluginCall) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:${context.packageName}")
+        }
+        call.resolve(JSObject().apply { put("opened", openSettingsIntent(intent)) })
+    }
+
+    @PluginMethod
+    fun openSecuritySettings(call: PluginCall) {
+        val opened = openSettingsIntent(Intent(Settings.ACTION_SECURITY_SETTINGS))
+        call.resolve(JSObject().apply { put("opened", opened) })
+    }
+
+    @PluginMethod
+    fun openDeveloperOptions(call: PluginCall) {
+        val opened = openSettingsIntent(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+        call.resolve(JSObject().apply { put("opened", opened) })
+    }
+
+    private fun openSettingsIntent(intent: Intent): Boolean = runCatching {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
+    }.getOrDefault(false)
+
+    @PluginMethod
     fun getAlerts(call: PluginCall) {
         val arr = JSArray()
         val stored = AlertStore.readAll(store)

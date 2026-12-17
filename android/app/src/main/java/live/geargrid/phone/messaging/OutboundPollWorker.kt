@@ -29,6 +29,7 @@ class OutboundPollWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        live.geargrid.phone.whatsapp.WhatsAppChannelWiring.register()
         val store = CredentialStore(applicationContext)
         if (!store.hasCredentials()) return@withContext Result.success()
 

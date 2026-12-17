@@ -37,6 +37,7 @@ class MessagingForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        live.geargrid.phone.whatsapp.WhatsAppChannelWiring.register()
         ensureChannel(this)
         val notification = buildNotification(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

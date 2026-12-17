@@ -4,4 +4,5 @@
     <string name="exit_confirm">Leave GearGrid Phone?</string>
     <string name="exit_yes">Leave</string>
     <string name="exit_no">Stay</string>
+    <string name="whatsapp_accessibility_desc">Sends scheduled GearGrid shop reminders through WhatsApp when an administrator enables WhatsApp sending on this phone. Does nothing otherwise and never reads your chats.</string>
 </resources>

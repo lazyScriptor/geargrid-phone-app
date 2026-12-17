@@ -34,10 +34,15 @@ android {
         }
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     buildTypes {
         release {
             minifyEnabled true
             shrinkResources true
+            buildConfigField "boolean", "ALLOW_FAKE_WHATSAPP", "false"
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (keystorePropsFile.exists()) {
                 signingConfig signingConfigs.release
@@ -45,6 +50,7 @@ android {
         }
         debug {
             minifyEnabled false
+            buildConfigField "boolean", "ALLOW_FAKE_WHATSAPP", "true"
         }
     }
 
